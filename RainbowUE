@@ -1,0 +1,55 @@
+-- UE Rainbow Theme
+-- Run this AFTER Unnamed Enhancements has loaded.
+-- It finds the Library and cycles AccentColor through a rainbow.
+
+local RunService = game:GetService("RunService")
+local sharedEnv = getgenv and getgenv() or _G
+
+local hue = 0
+local speed = 0.15 -- lower = slower
+
+local function findLibrary()
+    local lib = rawget(sharedEnv, "Library")
+    if type(lib) == "table" and lib.AccentColor then
+        return lib
+    end
+    -- fallback search
+    for k, v in pairs(sharedEnv) do
+        if type(v) == "table" and v.AccentColor and v.ScreenGui then
+            return v
+        end
+    end
+    return nil
+end
+
+local conn
+conn = RunService.Heartbeat:Connect(function(dt)
+    local lib = findLibrary()
+    if not lib then return end
+
+    hue = (hue + dt * speed) % 1
+    local color = Color3.fromHSV(hue, 1, 1)
+
+    -- Main accent
+    lib.AccentColor = color
+
+    -- Common extra color fields UE/Linoria-style libraries use
+    if lib.AccentColorDark then
+        lib.AccentColorDark = Color3.fromHSV(hue, 0.7, 0.6)
+    end
+    if lib.FontColor then
+        -- optional: keep text white, or rainbow it too
+        -- lib.FontColor = color
+    end
+
+    -- Force a registry refresh if the library has one
+    if type(lib.UpdateColorsUsingRegistry) == "function" then
+        pcall(lib.UpdateColorsUsingRegistry, lib)
+    elseif type(lib.ApplyTheme) == "function" then
+        pcall(lib.ApplyTheme, lib)
+    end
+end)
+
+print("[UE Rainbow] Running. AccentColor is now rainbow.")
+print("[UE Rainbow] To stop: getgenv().UE_RainbowConn:Disconnect()")
+sharedEnv.UE_RainbowConn = conn
