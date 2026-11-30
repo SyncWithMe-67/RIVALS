@@ -1,0 +1,309 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local CoreGui = game:GetService("CoreGui")
+local LocalPlayer = Players.LocalPlayer
+
+local TargetPos = CFrame.new(9000, 9000, 9000)
+local Projectiles = {}
+local currentTarget = nil
+local KickEnabled = false
+local TpEnabled = false
+local VoidEnabled = false
+local FakePosEnabled = false
+local FastGearEnabled = false
+local FastKnifeEnabled = false
+
+local lockedPosition = nil
+
+if CoreGui:FindFirstChild("soo_lua") then
+    CoreGui["soo_lua"]:Destroy()
+end
+
+local sg = Instance.new("ScreenGui")
+sg.Name = "soo_lua"
+sg.Parent = CoreGui
+sg.ResetOnSpawn = false
+
+local MainFrame = Instance.new("Frame")
+MainFrame.Name = "MainFrame"
+MainFrame.Parent = sg
+MainFrame.Size = UDim2.new(0, 240, 0, 260)
+MainFrame.Position = UDim2.new(0.5, -120, 0.4, 0)
+MainFrame.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+MainFrame.BackgroundTransparency = 0.2
+MainFrame.BorderSizePixel = 0
+MainFrame.Active = true
+MainFrame.Draggable = true 
+
+local Corner = Instance.new("UICorner", MainFrame)
+Corner.CornerRadius = UDim.new(0, 8)
+
+local BgGradient = Instance.new("UIGradient", MainFrame)
+BgGradient.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0.00, Color3.fromRGB(255, 0, 0)),
+    ColorSequenceKeypoint.new(0.20, Color3.fromRGB(255, 127, 0)),
+    ColorSequenceKeypoint.new(0.40, Color3.fromRGB(255, 255, 0)),
+    ColorSequenceKeypoint.new(0.60, Color3.fromRGB(0, 255, 0)),
+    ColorSequenceKeypoint.new(0.80, Color3.fromRGB(0, 0, 255)),
+    ColorSequenceKeypoint.new(1.00, Color3.fromRGB(139, 0, 255))
+})
+
+local Title = Instance.new("TextLabel", MainFrame)
+Title.Size = UDim2.new(1, 0, 0, 30)
+Title.Text = "soo lua"
+Title.TextColor3 = Color3.new(1, 1, 1)
+Title.Font = Enum.Font.Creepster
+Title.TextSize = 18
+Title.BackgroundTransparency = 1
+
+local CloseBtn = Instance.new("TextButton", MainFrame)
+CloseBtn.Size = UDim2.new(0, 20, 0, 20)
+CloseBtn.Position = UDim2.new(1, -26, 0, 5)
+CloseBtn.Text = "Ã"
+CloseBtn.BackgroundColor3 = Color3.fromRGB(180, 50, 50)
+CloseBtn.TextColor3 = Color3.new(1, 1, 1)
+CloseBtn.Font = Enum.Font.Creepster
+Instance.new("UICorner", CloseBtn)
+CloseBtn.MouseButton1Click:Connect(function() sg:Destroy() end)
+
+local function NewButton(name, yPos)
+    local Frame = Instance.new("Frame", MainFrame)
+    Frame.Size = UDim2.new(0, 220, 0, 26)
+    Frame.Position = UDim2.new(0.5, -110, 0, yPos)
+    Frame.BackgroundTransparency = 1
+
+    local Ind = Instance.new("Frame", Frame)
+    Ind.Size = UDim2.new(0, 6, 0, 6)
+    Ind.Position = UDim2.new(0, 2, 0.5, -3)
+    Ind.BackgroundColor3 = Color3.fromRGB(150, 0, 0)
+    Instance.new("UICorner", Ind).CornerRadius = UDim.new(1, 0)
+
+    local Btn = Instance.new("TextButton", Frame)
+    Btn.Size = UDim2.new(1, -14, 1, 0)
+    Btn.Position = UDim2.new(0, 14, 0, 0)
+    Btn.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+    Btn.BackgroundTransparency = 0.4
+    Btn.Text = name .. " OFF"
+    Btn.TextColor3 = Color3.new(1, 1, 1)
+    Btn.Font = Enum.Font.Creepster
+    Btn.TextSize = 14
+    Instance.new("UICorner", Btn)
+
+    return Btn, Ind
+end
+
+local TPBtn, TPInd = NewButton("TP", 35)
+local KickBtn, KickInd = NewButton("KICK", 65)
+local VoidBtn, VoidInd = NewButton("VOID", 95)
+local FakePosBtn, FakePosInd = NewButton("FAKE POS", 125)
+local FastGearBtn, FastGearInd = NewButton("FAST MELEE/GUN", 155)
+local FastKnifeBtn, FastKnifeInd = NewButton("FAST KNIFE", 185)
+
+local YText = Instance.new("TextLabel", MainFrame)
+YText.Size = UDim2.new(1, 0, 0, 25)
+YText.Position = UDim2.new(0, 0, 0, 220)
+YText.BackgroundTransparency = 1
+YText.TextColor3 = Color3.fromRGB(255, 255, 255)
+YText.Font = Enum.Font.Creepster
+YText.TextSize = 14
+YText.Text = "Y: 0"
+
+local function UpdateUI(btn, ind, state, name)
+    btn.Text = name .. (state and " ON" or " OFF")
+    ind.BackgroundColor3 = state and Color3.new(0, 1, 0) or Color3.new(0.6, 0, 0)
+end
+
+TPBtn.MouseButton1Click:Connect(function()
+    TpEnabled = not TpEnabled
+    UpdateUI(TPBtn, TPInd, TpEnabled, "TP")
+    if not TpEnabled then currentTarget = nil end
+end)
+
+KickBtn.MouseButton1Click:Connect(function()
+    KickEnabled = not KickEnabled
+    UpdateUI(KickBtn, KickInd, KickEnabled, "KICK")
+end)
+
+local lastPos = nil
+local fakeY = -21827262828
+local currentValue = 2147483647
+local flip = true
+
+VoidBtn.MouseButton1Click:Connect(function()
+    VoidEnabled = not VoidEnabled
+    UpdateUI(VoidBtn, VoidInd, VoidEnabled, "VOID")
+    
+    if VoidEnabled then
+        if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+            lastPos = LocalPlayer.Character.HumanoidRootPart.CFrame
+        end
+        fakeY = -21827262828
+    else
+        if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") and lastPos then
+            LocalPlayer.Character.HumanoidRootPart.CFrame = lastPos
+            LocalPlayer.Character.HumanoidRootPart.AssemblyLinearVelocity = Vector3.zero
+        end
+    end
+end)
+
+FakePosBtn.MouseButton1Click:Connect(function()
+    FakePosEnabled = not FakePosEnabled
+    UpdateUI(FakePosBtn, FakePosInd, FakePosEnabled, "FAKE POS")
+    if not FakePosEnabled then
+        lockedPosition = nil
+    end
+end)
+
+FastGearBtn.MouseButton1Click:Connect(function()
+    FastGearEnabled = not FastGearEnabled
+    UpdateUI(FastGearBtn, FastGearInd, FastGearEnabled, "FAST MELEE/GUN")
+    
+    if FastGearEnabled then
+        pcall(function()
+            if game.GameId == 6035872082 then
+                local Items = require(game:GetService("ReplicatedStorage").Modules.ItemLibrary).Items
+                for _, data in pairs(Items) do
+                    if typeof(data) == "table" then
+                        data.ShootSpread = 0
+                        data.ShootAccuracy = 0
+                        data.ShootRecoil = 0
+                        data.ShootCooldown = 0.001
+                        data.ShootBurstCooldown = 0.001
+                        data.AttackCooldown = 0.001
+                        data.SwingCooldown = 0.001
+                        data.MeleeCooldown = 0.001
+                        data.Cooldown = 0.001
+                        data.RecoveryTime = 0.001
+                        data.ResetTime = 0.001
+                    end
+                end
+            end
+        end)
+    end
+end)
+
+FastKnifeBtn.MouseButton1Click:Connect(function()
+    FastKnifeEnabled = not FastKnifeEnabled
+    UpdateUI(FastKnifeBtn, FastKnifeInd, FastKnifeEnabled, "FAST KNIFE")
+    
+    if FastKnifeEnabled then
+        pcall(function()
+            local knifeTbl = filtergc("table", {Keys = {"AttackCooldown", "CriticalDamage", "HeavyAttackCooldown"}, Values = {"Knife"}}, true)
+            if knifeTbl then
+                knifeTbl.HeavyAttackCooldown = 0
+            end
+        end)
+    end
+end)
+
+RunService.RenderStepped:Connect(function()
+    local t = tick()
+    BgGradient.Offset = Vector2.new(math.sin(t) * 0.5, 0)
+end)
+
+RunService.Heartbeat:Connect(function()
+    if KickEnabled then
+        pcall(function()
+            for _, p in ipairs(Players:GetPlayers()) do
+                if p ~= LocalPlayer and p.Character then
+                    local hrp = p.Character:FindFirstChild("HumanoidRootPart")
+                    if hrp then
+                        hrp.CFrame = TargetPos
+                        hrp.AssemblyLinearVelocity = Vector3.zero
+                    end
+                end
+            end
+            for p in pairs(Projectiles) do
+                if p and p.Parent then
+                    p.CFrame = TargetPos
+                    p.AssemblyLinearVelocity = Vector3.zero
+                else Projectiles[p] = nil end
+            end
+        end)
+    end
+
+    if TpEnabled and currentTarget and currentTarget.Character then
+        local targetRoot = currentTarget.Character:FindFirstChild("HumanoidRootPart")
+        local myRoot = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+        if targetRoot and myRoot then
+            myRoot.CFrame = targetRoot.CFrame * CFrame.new(0, 0, 3)
+            myRoot.AssemblyLinearVelocity = Vector3.zero
+        end
+    end
+
+    if FakePosEnabled then
+        local character = LocalPlayer.Character
+        if character and character:FindFirstChild("HumanoidRootPart") then
+            local root = character.HumanoidRootPart
+            if not lockedPosition then
+                lockedPosition = root.CFrame - Vector3.new(0, 7, 0)
+            end
+            root.CFrame = lockedPosition
+            root.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
+            root.AssemblyAngularVelocity = Vector3.new(0, 0, 0)
+        else
+            lockedPosition = nil
+        end
+    end
+end)
+
+task.spawn(function()
+    while true do
+        if TpEnabled then
+            local plrs = {}
+            for _, p in ipairs(Players:GetPlayers()) do
+                if p ~= LocalPlayer then table.insert(plrs, p) end
+            end
+            for _, plr in ipairs(plrs) do
+                if not TpEnabled then break end
+                if plr.Character and plr.Character:FindFirstChild("HumanoidRootPart") then
+                    currentTarget = plr
+                    task.wait(1.5)
+                end
+            end
+        end
+        task.wait(0.5)
+    end
+end)
+
+workspace.ChildAdded:Connect(function(obj)
+    if obj:IsA("BasePart") then
+        task.wait(0.1)
+        if obj.Name == "CoreProjectile" or obj.AssemblyLinearVelocity.Magnitude > 50 then
+            Projectiles[obj] = true
+        end
+    end
+end)
+
+task.spawn(function()
+    while true do
+        if VoidEnabled then
+            fakeY = fakeY + math.random(1000, 3000)
+            currentValue = currentValue + (fakeY - currentValue) * 0.1
+            YText.Text = "Y: " .. math.floor(currentValue)
+            
+            pcall(function()
+                local hrp = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+                if hrp then
+                    local min, max = 10000000000, 100000000000
+                    local randX = math.random(min, max)
+                    local randY = math.random(min, max)
+                    local randZ = math.random(min, max)
+                    if not flip then
+                        randX, randY, randZ = -randX, -randY, -randZ
+                    end
+                    flip = not flip
+                    hrp.CFrame = CFrame.new(randX, randY, randZ)
+                    hrp.AssemblyLinearVelocity = Vector3.zero
+                end
+            end)
+        else
+            pcall(function()
+                if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+                    YText.Text = "Y: " .. math.floor(LocalPlayer.Character.HumanoidRootPart.Position.Y)
+                end
+            end)
+        end
+        task.wait(0.12)
+    end
+end)
